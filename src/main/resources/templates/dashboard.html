@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Dashboard - CRM</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.14.0/Sortable.min.js"></script>
+</head>
+<body>
+<div th:insert="~{fragments/nav :: nav}"></div>
+
+<div class="container mt-4">
+    <h2>Dashboard</h2>
+    
+    <!-- Stats Cards -->
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Customers</h5>
+                    <p class="card-text display-4" th:text="${totalCustomers}">0</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Leads</h5>
+                    <p class="card-text display-4" th:text="${totalLeads}">0</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Sales</h5>
+                    <p class="card-text display-4" th:text="${#numbers.formatDecimal(totalSales, 1, 2)}">0.00</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Widgets (drag-and-drop) -->
+    <h3 class="mt-4">Widgets</h3>
+    <div id="widgets" class="d-flex gap-3 mb-4" style="flex-wrap:wrap;">
+        <!-- Widget: totals -->
+        <div class="card p-3" data-widget-id="totals" style="width:18rem;">
+            <h5>Totals</h5>
+            <div>Total Customers: <strong th:text="${totalCustomers}">0</strong></div>
+            <div>Total Leads: <strong th:text="${totalLeads}">0</strong></div>
+            <div>Total Sales: <strong th:text="${#numbers.formatDecimal(totalSales,1,2)}">0.00</strong></div>
+        </div>
+
+        <!-- Widget: recentCustomers -->
+        <div class="card p-3" data-widget-id="recentCustomers" style="width:18rem;">
+            <h5>Recent Customers</h5>
+            <ul class="list-unstyled">
+                <li th:each="c : ${recentCustomers}" th:text="${c.name}">Name</li>
+            </ul>
+        </div>
+
+        <!-- Widget: recentSales -->
+        <div class="card p-3" data-widget-id="recentSales" style="width:18rem;">
+            <h5>Recent Sales</h5>
+            <ul class="list-unstyled">
+                <li th:each="s : ${recentSales}" th:text="${#numbers.formatDecimal(s.amount,1,2)}">0.00</li>
+            </ul>
+        </div>
+
+        <!-- Widget: pipeline -->
+        <div class="card p-3" data-widget-id="pipeline" style="width:100%;">
+            <h5>Sales Pipeline (Kanban)</h5>
+            <div class="pipeline-container">
+                <div class="row" style="min-height: 400px;">
+                    <!-- Default Pipeline Stages -->
+                <div class="col" th:each="stage : ${pipelineStages}">
+                        <div class="card pipeline-stage">
+                            <div class="card-header d-flex justify-content-between align-items-center" 
+                                 th:style="${stage == 'Closed' ? 'background-color: #28a745; color: white' : 
+                                           stage == 'Qualified' ? 'background-color: #17a2b8; color: white' : 
+                                           stage == 'Proposal' ? 'background-color: #ffc107' : ''}">
+                                <h6 class="mb-0" th:text="${stage}">Stage</h6>
+                                <span class="badge" th:classappend="${stage == 'Closed' ? 'bg-light text-dark' : 'bg-primary'}" 
+                                      th:text="${leadsByStatus.get(stage) != null ? leadsByStatus.get(stage).size() : '0'}">0</span>
+                            </div>
+                            <div class="card-body p-2">
+                          <div class="pipeline-column" th:id="${'stage-' + stage}"
+                              th:attr="data-stage=${stage}" style="min-height: 300px;">
+                                    <div th:if="${leadsByStatus.get(stage) != null}" th:each="lead : ${leadsByStatus.get(stage)}" 
+                                         class="lead-card card mb-2" th:attr="data-lead-id=${lead.id}">
+                                        <div class="card-body p-2">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <h6 class="mb-1" th:text="${lead.name}">Name</h6>
+                                                    <small class="text-muted" th:text="${lead.email}">email</small>
+                                                </div>
+                                                <span class="badge bg-info" th:text="${lead.source}">source</span>
+                                            </div>
+                                            <div class="progress mt-2" style="height: 5px;">
+                                                <div class="progress-bar" role="progressbar" 
+                                                     style="width: 50%"
+                                                     aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
+                                            </div>
+                                            <div class="mt-2">
+                                                <a th:href="@{/leads/convert/{id}(id=${lead.id})}" 
+                                                   class="btn btn-sm btn-success">Convert</a>
+                                                <button type="button" class="btn btn-sm btn-info email-lead"
+                                                        th:data-email="${lead.email}">Email</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add CSS for pipeline visualization -->
+            <style>
+                .pipeline-container {
+                    overflow-x: auto;
+                    padding: 1rem;
+                }
+                .pipeline-stage {
+                    background-color: #f8f9fa;
+                    border: 1px solid #dee2e6;
+                    margin-bottom: 1rem;
+                }
+                .pipeline-column {
+                    min-height: 100px;
+                    padding: 0.5rem;
+                }
+                .lead-card {
+                    cursor: grab;
+                    transition: transform 0.2s, box-shadow 0.2s;
+                }
+                .lead-card:hover {
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+                }
+                .lead-card.dragging {
+                    opacity: 0.5;
+                }
+            </style>
+
+            <!-- Add JavaScript for drag and drop -->
+            <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.14.0/Sortable.min.js"></script>
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Initialize Sortable for each pipeline column
+                    document.querySelectorAll('.pipeline-column').forEach(column => {
+                        new Sortable(column, {
+                            group: 'pipeline',
+                            animation: 150,
+                            ghostClass: 'dragging',
+                            onEnd: function(evt) {
+                                const leadId = evt.item.getAttribute('data-lead-id');
+                                const newStage = evt.to.getAttribute('data-stage');
+                                
+                                // Send AJAX request to update lead status
+                                fetch(`/leads/update-status/${leadId}`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                    },
+                                    body: JSON.stringify({ status: newStage })
+                                })
+                                .then(response => response.json())
+                                .then(data => {
+                                    if (data.success) {
+                                        // Update the UI to reflect the change
+                                        updatePipelineStats();
+                                    }
+                                })
+                                .catch(error => console.error('Error:', error));
+                            }
+                        });
+                    });
+
+                    // Email button click handler
+                    document.querySelectorAll('.email-lead').forEach(button => {
+                        button.addEventListener('click', function() {
+                            const email = this.getAttribute('data-email');
+                            window.location.href = `mailto:${email}`;
+                        });
+                    });
+                });
+
+                // Function to update pipeline statistics
+                function updatePipelineStats() {
+                    document.querySelectorAll('.pipeline-stage').forEach(stage => {
+                        const count = stage.querySelectorAll('.lead-card').length;
+                        stage.querySelector('.badge').textContent = count;
+                    });
+                }
+            </script>
+            <script>
+                // Enable drag-and-drop functionality between columns
+                document.addEventListener('DOMContentLoaded', function() {
+                    const columns = document.querySelectorAll('.list-group');
+                    columns.forEach(column => {
+                        new Sortable(column, {
+                            group: 'pipeline',
+                            animation: 150,
+                            onEnd: function(evt) {
+                                // TODO: Add AJAX call to update lead status
+                                console.log('Lead moved:', evt.item.textContent);
+                            }
+                        });
+                    });
+                });
+            </script>
+        </div>
+
+    <!-- Recent Activity -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <h4>Recent Customers</h4>
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Company</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="customer : ${recentCustomers}">
+                        <td th:text="${customer.name}">Name</td>
+                        <td th:text="${customer.email}">email@example.com</td>
+                        <td th:text="${customer.company}">Company</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <h4>Recent Sales</h4>
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Sale ID</th>
+                        <th>Customer ID</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="sale : ${recentSales}">
+                        <td th:text="${sale.id}">1</td>
+                        <td th:text="${sale.customerId}">123</td>
+                        <td th:text="${#numbers.formatDecimal(sale.amount, 1, 2)}">0.00</td>
+                        <td th:text="${#temporals.format(sale.date, 'yyyy-MM-dd')}">Date</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<!-- SortableJS for drag-and-drop widgets -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script>
+    // Make widgets draggable and persist order in localStorage
+    (function() {
+        const container = document.getElementById('widgets');
+        if (!container) return;
+
+        const sortable = Sortable.create(container, {
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function () {
+                const order = Array.from(container.querySelectorAll('[data-widget-id]')).map(el => el.getAttribute('data-widget-id'));
+                localStorage.setItem('crm.widgets.order', JSON.stringify(order));
+            }
+        });
+
+        // Restore order if saved
+        const saved = localStorage.getItem('crm.widgets.order');
+        if (saved) {
+            try {
+                const order = JSON.parse(saved);
+                order.forEach(id => {
+                    const el = container.querySelector('[data-widget-id="' + id + '"]');
+                    if (el) container.appendChild(el);
+                });
+            } catch (e) { console.warn('Could not restore widget order', e); }
+        }
+    })();
+</script>
+</body>
+</html>
